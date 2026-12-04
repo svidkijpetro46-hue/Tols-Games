@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tols Game — Лобі та Арена</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-light: #334155;
+      --accent: #f59e0b;
+      --gold: #eab308;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --green: #10b981;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      color: #fff;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    button:active { transform: scale(0.95); }
+    input {
+      background: #0f172a;
+      border: 2px solid var(--panel-light);
+      border-radius: 10px;
+      color: #fff;
+      padding: 9px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+
+    /* LOBBY SCREEN */
+    #lobbyScreen {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 75%);
+      overflow-y: auto;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .stats-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .stat-pill {
+      background: var(--panel);
+      border: 1px solid var(--panel-light);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn {
+      background: var(--panel);
+      border: 1px solid var(--panel-light);
+      padding: 9px 14px;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .icon-btn.gold-btn {
+      background: linear-gradient(135deg, #f59e0b, #ca8a04);
+      color: #0f172a;
+      border-color: #fde047;
+      font-weight: 900;
+    }
+
+    .lobby-main {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      margin: 14px 0;
+      align-items: start;
+    }
+    @media (max-width: 780px) {
+      .lobby-main { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--panel-light);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .section-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    /* Hero Showcase */
+    .hero-showcase {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #0f172a;
+      border: 1px solid var(--panel-light);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .hero-info { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .hero-title { font-size: 20px; font-weight: 900; }
+    .hero-skin-badge { font-size: 13px; color: #fbbf24; font-weight: 800; }
+
+    .brawler-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 10px;
+    }
+    .brawler-card {
+      background: #0f172a;
+      border: 2px solid var(--panel-light);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .brawler-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+    }
+    .brawler-name { font-weight: 800; font-size: 14px; }
+    .brawler-skin { font-size: 11px; color: #fbbf24; font-weight: 700; }
+    .skin-cycle-btn { width: 100%; padding: 5px 6px; font-size: 11px; background: #334155; }
+    .upgrade-btn { width: 100%; padding: 6px 8px; font-size: 12px; background: var(--green); }
+
+    .mode-list { display: flex; flex-direction: column; gap: 8px; }
+    .mode-btn {
+      background: #0f172a;
+      border: 2px solid var(--panel-light);
+      padding: 10px 12px;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .mode-btn.selected { border-color: var(--accent); background: rgba(245, 158, 11, 0.14); }
+    .tag-reward {
+      background: #eab308; color: #0f172a; padding: 4px 8px; border-radius: 8px; font-size: 12px; font-weight: 900;
+    }
+
+    .online-box {
+      background: #0f172a;
+      border: 1px solid var(--blue);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .online-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .room-code-pill {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px dashed #60a5fa;
+      color: #93c5fd;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 2px;
+    }
+    .blue-btn { background: var(--blue); padding: 8px 13px; font-size: 13px; }
+    .green-btn { background: var(--green); padding: 8px 13px; font-size: 13px; }
+    .play-btn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      padding: 15px 26px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      box-shadow: 0 6px 20px rgba(234, 88, 12, 0.45);
+    }
+    .lobby-footer { display: flex; justify-content: flex-end; gap: 10px; }
+
+    /* GAME SCREEN */
+    #gameScreen { display: none; position: relative; width: 100%; height: 100%; background: #0b1120; }
+    #gameCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+    .hud-top {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 15;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .hud-group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: auto; }
+    .hud-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .quick-btn {
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 11px;
+    }
+    .quick-btn.gold { background: linear-gradient(135deg, #f59e0b, #ca8a04); color: #0f172a; font-weight: 900; }
+
+    /* Touch Controls */
+    .controls-layer { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+    .joystick-zone {
+      position: fixed;
+      bottom: 24px;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .joystick-knob {
+      position: absolute;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+      top: 39px;
+      left: 39px;
+      pointer-events: none;
+    }
+    .fire-zone {
+      position: fixed;
+      bottom: 28px;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.35);
+      border: 3px solid rgba(239, 68, 68, 0.85);
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 15px;
+      color: #fff;
+      touch-action: none;
+    }
+    .controls-layer.layout-right .joystick-zone { left: 26px; }
+    .controls-layer.layout-right .fire-zone { right: 26px; }
+    .controls-layer.layout-left .joystick-zone { right: 26px; }
+    .controls-layer.layout-left .fire-zone { left: 26px; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--panel-light);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .wide-modal { max-width: 740px; }
+    .pass-banner {
+      background: #0f172a; border: 1px solid var(--panel-light); border-radius: 14px; padding: 12px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .pass-banner.gold-unlocked { border-color: #eab308; }
+    .pass-tabs { display: flex; gap: 8px; }
+    .pass-tab-btn { flex: 1; padding: 10px; background: #0f172a; border: 2px solid var(--panel-light); font-size: 14px; }
+    .pass-tab-btn.active { border-color: var(--accent); background: rgba(245, 158, 11, 0.2); }
+    .pass-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 10px; }
+    .tier-card {
+      background: #0f172a; border: 2px solid var(--panel-light); border-radius: 14px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px; justify-content: space-between;
+    }
+    .tier-card.ready-tier { border-color: #34d399; }
+    .tier-num { font-size: 12px; font-weight: 900; color: var(--accent); }
+    .tier-reward-text { font-size: 13px; font-weight: 800; }
+    .claim-btn { padding: 8px; font-size: 12px; background: var(--green); width: 100%; }
+    .claim-btn:disabled { background: #334155; color: #94a3b8; }
+    .upgrade-tier-btn { padding: 6px; font-size: 11px; background: var(--blue); width: 100%; }
+
+    .setting-row { display: flex; flex-direction: column; gap: 6px; }
+    .btn-group { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .opt-btn { background: #0f172a; border: 2px solid var(--panel-light); padding: 10px 8px; font-size: 13px; }
+    .opt-btn.active { border-color: var(--accent); background: rgba(245, 158, 11, 0.18); }
+
+    .end-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.86);
+      z-index: 35; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; text-align: center; padding: 20px;
+    }
+    .end-overlay.show { display: flex; }
+    .end-title { font-size: 34px; font-weight: 900; }
+  </style>
+</head>
+<body>
+
+  <!-- LOBBY SCREEN -->
+  <div id="lobbyScreen">
+    <div class="top-bar">
+      <div class="stats-group">
+        <div class="stat-pill">🏆 <span id="trophiesVal">0</span></div>
+        <div class="stat-pill">🪙 <span id="coinsVal">300</span></div>
+        <div class="stat-pill">✨ <span id="xpVal">120</span> XP</div>
+      </div>
+      <div class="stats-group">
+        <button class="icon-btn" id="openTrophyRoadBtn">🏆 Кубки</button>
+        <button class="icon-btn gold-btn" id="openPassBtn">🎟️ Tols Pass</button>
+        <button class="icon-btn" id="openSettingsBtn">⚙️ Налаштування</button>
+      </div>
+    </div>
+
+    <div class="lobby-main">
+      <div class="panel">
+        <div class="section-label">Вибір бравлера, скіна та модельки</div>
+        <div class="hero-showcase">
+          <canvas id="heroShowcaseCanvas" width="90" height="90"></canvas>
+          <div class="hero-info">
+            <div class="hero-title" id="heroShowcaseTitle">Titan</div>
+            <div class="hero-skin-badge" id="heroShowcaseSkin">🎨 Класичний Титан</div>
+            <div style="font-size:12px;color:#94a3b8;" id="heroShowcaseStats">HP: 1500 • Урон: 260</div>
+          </div>
+        </div>
+        <div class="brawler-list" id="brawlerList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-label">Сервер та підбір бою</div>
+        <div class="online-box">
+          <div class="online-row">
+            <input type="text" id="playerNickInput" placeholder="Твій нікнейм" maxlength="14" style="flex:1;min-width:140px;" />
+            <span class="room-code-pill" id="serverStatusBadge">🟢 СЕРВЕР: АВТО-ПОШУК</span>
+          </div>
+          <div id="roomStatusBox" style="font-size:12px;color:#93c5fd;font-weight:700;">
+            Тисни «ГРАТИ» — гра одразу підключає тебе до сервера режиму та запускає бій без зайвих кодів.
+          </div>
+        </div>
+
+        <div class="section-label">Режим бою</div>
+        <div class="mode-list" id="modeList"></div>
+      </div>
+    </div>
+
+    <div class="lobby-footer">
+      <button class="play-btn" id="playBtn">ГРАТИ</button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="gameScreen">
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="hud-box" id="hudScore">⚔️ ...</div>
+        <div class="hud-box" id="hudAmmo">🟧🟧🟧 (3/3)</div>
+      </div>
+      <div class="hud-group">
+        <button class="quick-btn" id="inGameBrawlersBtn">🦸 Бравлери</button>
+        <button class="quick-btn" id="inGameTrophyBtn">🏆 Кубки</button>
+        <button class="quick-btn gold" id="inGamePassBtn">🎟️ Pass</button>
+        <button class="quick-btn" id="exitToLobbyBtn">🏠 Лобі</button>
+      </div>
+    </div>
+
+    <div class="controls-layer layout-right" id="controlsLayer">
+      <div class="joystick-zone" id="joyZone">
+        <div class="joystick-knob" id="joyKnob"></div>
+      </div>
+      <div class="fire-zone" id="fireZone">АТАКА</div>
+    </div>
+
+    <div class="end-overlay" id="endOverlay">
+      <div class="end-title" id="endTitle">ПЕРЕМОГА!</div>
+      <div id="endTrophies" style="font-size:22px;color:#38bdf8;font-weight:900;">+7 🏆</div>
+      <div id="endReward" style="font-size:17px;color:#fbbf24;font-weight:700;">+60 🪙 • +50 XP</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+        <button class="play-btn" id="nextMatchBtn">НАСТУПНИЙ БІЙ</button>
+        <button class="icon-btn" id="endBackLobbyBtn">🏠 У ЛОБІ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TROPHY ROAD MODAL -->
+  <div class="modal-backdrop" id="trophyRoadModal">
+    <div class="modal wide-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>🏆 Нагороди за кубки</h3>
+        <button class="quick-btn" id="closeTrophyRoadBtn">✕</button>
+      </div>
+      <div class="pass-banner">
+        <div style="font-weight:900;font-size:15px;" id="trSummaryText">Ваші кубки: 0 🏆</div>
+        <div style="font-size:12px;color:#cbd5e1;">
+          Спочатку <b>кожні 20 кубків</b> (20, 40, 60, 80, 100), потім — <b>кожні 100 кубків</b> (200–1000)!
+        </div>
+      </div>
+      <div class="pass-track" id="trophyRoadTrack"></div>
+    </div>
+  </div>
+
+  <!-- TOLS PASS MODAL -->
+  <div class="modal-backdrop" id="passModal">
+    <div class="modal wide-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>🎟️ Tols Pass</h3>
+        <button class="quick-btn" id="closePassBtn">✕</button>
+      </div>
+      <div class="pass-banner" id="goldPassBanner">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <div style="font-weight:900;font-size:15px;" id="goldStatusTitle">Gold Pass: заблоковано (потрібно 10 год гри)</div>
+            <div style="font-size:12px;color:#cbd5e1;">Монети, скрині зі скінами та 4 бонусні штучки з прокачкою!</div>
+          </div>
+          <div class="stat-pill" id="passXpBadge">✨ XP: 0</div>
+        </div>
+        <div style="font-size:12px;color:#fbbf24;font-weight:700;" id="playHoursProgress">Відіграно: 0 год 00 хв / 10 год 00 хв</div>
+      </div>
+      <div class="pass-tabs">
+        <button class="pass-tab-btn active" id="tabFreePassBtn">Звичайний Пас</button>
+        <button class="pass-tab-btn" id="tabGoldPassBtn">Gold Pass (10 год)</button>
+      </div>
+      <div class="pass-track" id="passTrack"></div>
+    </div>
+  </div>
+
+  <!-- REWARD MODAL -->
+  <div class="modal-backdrop" id="rewardModal">
+    <div class="modal" style="align-items:center;text-align:center;">
+      <div style="font-size:38px;">🎁</div>
+      <h3 id="rewardTitle">Нагорода відкрита!</h3>
+      <canvas id="rewardModelCanvas" width="110" height="110"></canvas>
+      <div id="rewardDesc" style="font-size:14px;color:#fbbf24;font-weight:700;"></div>
+      <button class="play-btn" style="font-size:15px;padding:10px 22px;" id="closeRewardBtn">OK</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>⚙️ Налаштування</h3>
+        <button class="quick-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <div class="setting-row">
+        <div class="section-label">Орієнтація екрана</div>
+        <div class="btn-group" id="orientGroup">
+          <button class="opt-btn" data-orient="landscape">Горизонтальна</button>
+          <button class="opt-btn" data-orient="portrait">Вертикальна</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div class="section-label">Положення керування</div>
+        <div class="btn-group" id="layoutGroup">
+          <button class="opt-btn" data-layout="right">Джойстик зліва</button>
+          <button class="opt-btn" data-layout="left">Джойстик справа</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SKINS = {
+      titan_default: { id: 'titan_default', brawlerId: 'titan', name: 'Класичний Титан', color: '#38bdf8', accent: '#0284c7', visor: '#0f172a' },
+      titan_gold: { id: 'titan_gold', brawlerId: 'titan', name: 'Золотий Колосс', color: '#facc15', accent: '#ca8a04', visor: '#fef08a' },
+      titan_cyber: { id: 'titan_cyber', brawlerId: 'titan', name: 'Кібер-Вартовий', color: '#22d3ee', accent: '#0e7490', visor: '#f43f5e' },
+      viper_default: { id: 'viper_default', brawlerId: 'viper', name: 'Плазма-Вайпер', color: '#a855f7', accent: '#6b21a8', visor: '#38bdf8' },
+      viper_gold: { id: 'viper_gold', brawlerId: 'viper', name: 'Золотий Снайпер', color: '#fbbf24', accent: '#b45309', visor: '#38bdf8' },
+      viper_shadow: { id: 'viper_shadow', brawlerId: 'viper', name: 'Тіньовий Приціл', color: '#818cf8', accent: '#312e81', visor: '#4ade80' },
+      kuro_default: { id: 'kuro_default', brawlerId: 'kuro', name: 'Клинки Куро', color: '#10b981', accent: '#047857', visor: '#f8fafc' },
+      kuro_gold: { id: 'kuro_gold', brawlerId: 'kuro', name: 'Золотий Ніндзя', color: '#fde047', accent: '#a16207', visor: '#ef4444' },
+      kuro_neon: { id: 'kuro_neon', brawlerId: 'kuro', name: 'Неоновий Фантом', color: '#34d399', accent: '#065f46', visor: '#f472b6' },
+      ignis_default: { id: 'ignis_default', brawlerId: 'ignis', name: 'Вогняний Ігніс', color: '#f97316', accent: '#c2410c', visor: '#fde047' },
+      ignis_gold: { id: 'ignis_gold', brawlerId: 'ignis', name: 'Золотий Маг', color: '#eab308', accent: '#92400e', visor: '#ffffff' },
+      ignis_magma: { id: 'ignis_magma', brawlerId: 'ignis', name: 'Магма-Лорд', color: '#ef4444', accent: '#7f1d1d', visor: '#facc15' }
+    };
+
+    const BRAWLERS = [
+      { id: 'titan', name: 'Titan', defaultSkin: 'titan_default', skins: ['titan_default', 'titan_gold', 'titan_cyber'], hp: 1500, speed: 3.1, dmg: 260, range: 240, bulletSpeed: 9, bulletSize: 10, spread: 0.14, pellets: 2 },
+      { id: 'viper', name: 'Viper', defaultSkin: 'viper_default', skins: ['viper_default', 'viper_gold', 'viper_shadow'], hp: 950, speed: 3.6, dmg: 390, range: 460, bulletSpeed: 14, bulletSize: 6, spread: 0, pellets: 1 },
+      { id: 'kuro', name: 'Kuro', defaultSkin: 'kuro_default', skins: ['kuro_default', 'kuro_gold', 'kuro_neon'], hp: 1050, speed: 4.3, dmg: 210, range: 210, bulletSpeed: 12, bulletSize: 7, spread: 0.22, pellets: 3 },
+      { id: 'ignis', name: 'Ignis', defaultSkin: 'ignis_default', skins: ['ignis_default', 'ignis_gold', 'ignis_magma'], hp: 1000, speed: 3.5, dmg: 320, range: 340, bulletSpeed: 10.5, bulletSize: 11, spread: 0, pellets: 1 }
+    ];
+
+    const TROPHY_MILESTONES = [
+      { trophies: 20, type: 'coins', amount: 100, label: '🪙 100 Монет' },
+      { trophies: 40, type: 'chest', chestTier: 'normal', label: '📦 Скриня зі скіном' },
+      { trophies: 60, type: 'coins', amount: 150, label: '🪙 150 Монет' },
+      { trophies: 80, type: 'gadget', gadgetId: 'turbo_boots', label: '👟 Турбо-кеди (+рівень)' },
+      { trophies: 100, type: 'chest', chestTier: 'gold', label: '🎁 Золота скриня (Скін!)' },
+      { trophies: 200, type: 'coins', amount: 300, label: '🪙 300 Монет' },
+      { trophies: 300, type: 'chest', chestTier: 'gold', label: '🎁 Золота скриня (Скін!)' },
+      { trophies: 400, type: 'gadget', gadgetId: 'power_core', label: '⚡ Ядро сили (+рівень)' },
+      { trophies: 500, type: 'chest', chestTier: 'gold', label: '👑 Королівська скриня' },
+      { trophies: 600, type: 'coins', amount: 500, label: '🪙 500 Монет' },
+      { trophies: 700, type: 'gadget', gadgetId: 'mega_shield', label: '🛡️ Мега-щит (+рівень)' },
+      { trophies: 800, type: 'chest', chestTier: 'gold', label: '🎁 Золота скриня (Скін!)' },
+      { trophies: 900, type: 'gadget', gadgetId: 'rapid_ammo', label: '🔋 Швидкий барабан (+рівень)' },
+      { trophies: 1000, type: 'chest', chestTier: 'gold', label: '🏆 Легендарна скриня!' }
+    ];
+
+    const PASS_TIERS = [
+      { tier: 1, free: { type: 'coins', amount: 120, label: '🪙 120 Монет' }, gold: { type: 'chest', chestTier: 'gold', label: '🎁 Золота скриня (Скін!)' } },
+      { tier: 2, free: { type: 'chest', chestTier: 'normal', label: '📦 Скриня зі скіном' }, gold: { type: 'gadget', gadgetId: 'turbo_boots', label: '👟 Штучка 1: Турбо-кеди' } },
+      { tier: 3, free: { type: 'coins', amount: 180, label: '🪙 180 Монет' }, gold: { type: 'gadget', gadgetId: 'power_core', label: '⚡ Штучка 2: Ядро сили' } },
+      { tier: 4, free: { type: 'gadget', gadgetId: 'mega_shield', label: '🛡️ Штучка 3: Мега-щит' } },
+      { tier: 5, free: { type: 'chest', chestTier: 'gold', label: '🎁 Скриня зі скіном' }, gold: { type: 'gadget', gadgetId: 'rapid_ammo', label: '🔋 Штучка 4: Швидкий барабан' } },
+      { tier: 6, free: { type: 'coins', amount: 300, label: '🪙 300 Монет' }, gold: { type: 'chest', chestTier: 'gold', label: '👑 Королівська скриня (Скін)' } }
+    ];
+
+    const GADGETS_INFO = {
+      turbo_boots: { name: 'Турбо-кеди' },
+      power_core: { name: 'Ядро сили' },
+      mega_shield: { name: 'Мега-щит' },
+      rapid_ammo: { name: 'Швидкий барабан' }
+    };
+
+    const GOLD_PASS_REQUIRED_MS = 10 * 60 * 60 * 1000;
+
+    const state = {
+      nick: localStorage.getItem('tols_nick') || ('Гравець_' + Math.floor(100 + Math.random() * 899)),
+      orient: localStorage.getItem('tols_orient') || 'landscape',
+      layout: localStorage.getItem('tols_layout') || 'right',
+      coins: parseInt(localStorage.getItem('tols_coins') || '300', 10),
+      trophies: parseInt(localStorage.getItem('tols_trophies') || '0', 10),
+      xp: parseInt(localStorage.getItem('tols_xp') || '120', 10),
+      playTimeMs: parseInt(localStorage.getItem('tols_play_ms') || '0', 10),
+      selectedBrawler: localStorage.getItem('tols_brawler') || 'titan',
+      selectedMode: localStorage.getItem('tols_mode') || 'knockout',
+      levels: JSON.parse(localStorage.getItem('tols_levels') || '{"titan":1,"viper":1,"kuro":1,"ignis":1}'),
+      unlockedSkins: JSON.parse(localStorage.getItem('tols_skins') || '["titan_default","viper_default","kuro_default","ignis_default"]'),
+      equippedSkin: JSON.parse(localStorage.getItem('tols_eq_skin') || '{"titan":"titan_default","viper":"viper_default","kuro":"kuro_default","ignis":"ignis_default"}'),
+      claimedFree: JSON.parse(localStorage.getItem('tols_claimed_free') || '[]'),
+      claimedGold: JSON.parse(localStorage.getItem('tols_claimed_gold') || '[]'),
+      claimedTrophies: JSON.parse(localStorage.getItem('tols_claimed_trophies') || '[]'),
+      itemLevels: JSON.parse(localStorage.getItem('tols_item_lvls') || '{"turbo_boots":1,"power_core":1,"mega_shield":1,"rapid_ammo":1}')
+    };
+
+    let activePassTab = 'free';
+
+    function saveState() {
+      localStorage.setItem('tols_nick', state.nick);
+      localStorage.setItem('tols_orient', state.orient);
+      localStorage.setItem('tols_layout', state.layout);
+      localStorage.setItem('tols_coins', String(state.coins));
+      localStorage.setItem('tols_trophies', String(state.trophies));
+      localStorage.setItem('tols_xp', String(state.xp));
+      localStorage.setItem('tols_play_ms', String(Math.floor(state.playTimeMs)));
+      localStorage.setItem('tols_brawler', state.selectedBrawler);
+      localStorage.setItem('tols_mode', state.selectedMode);
+      localStorage.setItem('tols_levels', JSON.stringify(state.levels));
+      localStorage.setItem('tols_skins', JSON.stringify(state.unlockedSkins));
+      localStorage.setItem('tols_eq_skin', JSON.stringify(state.equippedSkin));
+      localStorage.setItem('tols_claimed_free', JSON.stringify(state.claimedFree));
+      localStorage.setItem('tols_claimed_gold', JSON.stringify(state.claimedGold));
+      localStorage.setItem('tols_claimed_trophies', JSON.stringify(state.claimedTrophies));
+      localStorage.setItem('tols_item_lvls', JSON.stringify(state.itemLevels));
+    }
+
+    function hasGoldPass() { return state.playTimeMs >= GOLD_PASS_REQUIRED_MS; }
+
+    function formatPlayProgress() {
+      const totalSec = Math.floor(state.playTimeMs / 1000);
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      return `${hrs} год ${String(mins).padStart(2, '0')} хв / 10 год 00 хв`;
+    }
+
+    /* ================= DIRECT SERVER MATCHMAKING ================= */
+    const net = {
+      peer: null,
+      role: 'solo',
+      serverId: '',
+      myPeerId: 'local_player',
+      conns: {},
+      hostConn: null,
+      peersInfo: {},
+      remoteInputs: {},
+      connectingTimer: null
+    };
+
+    function getMyLoadout() {
+      return {
+        id: net.myPeerId,
+        nick: state.nick || 'Гравець',
+        brawlerId: state.selectedBrawler,
+        skinId: state.equippedSkin[state.selectedBrawler],
+        level: state.levels[state.selectedBrawler] || 1
+      };
+    }
+
+    function broadcastLobbyState() {
+      if (net.role !== 'host') return;
+      const payload = { type: 'lobby_state', peers: net.peersInfo, mode: state.selectedMode };
+      Object.values(net.conns).forEach(c => { if (c.open) c.send(payload); });
+    }
+
+    function sendMyLoadoutToHost() {
+      if (net.role === 'host') {
+        net.peersInfo[net.myPeerId] = getMyLoadout();
+        broadcastLobbyState();
+      } else if (net.role === 'client' && net.hostConn && net.hostConn.open) {
+        net.hostConn.send({ type: 'join_info', info: getMyLoadout() });
+      }
+    }
+
+    function launchOnServer() {
+      const mode = state.selectedMode;
+      const serverChannelId = 'tols-server-eu-' + mode;
+      const statusEl = document.getElementById('roomStatusBox');
+      const badgeEl = document.getElementById('serverStatusBadge');
+
+      if (net.role === 'host' && game && !game.over) {
+        startHostMatch();
+        return;
+      }
+
+      if (net.connectingTimer) {
+        clearTimeout(net.connectingTimer);
+        net.connectingTimer = null;
+      }
+      if (net.peer) {
+        try { net.peer.destroy(); } catch (e) {}
+        net.peer = null;
+      }
+
+      statusEl.textContent = `🌐 Підключення до сервера (${mode})...`;
+      badgeEl.textContent = '🟡 ПІДКЛЮЧЕННЯ...';
+
+      if (typeof Peer === 'undefined') {
+        net.role = 'solo';
+        net.myPeerId = 'local_player';
+        net.peersInfo = { local_player: getMyLoadout() };
+        badgeEl.textContent = '🟢 ЛОКАЛЬНИЙ СЕРВЕР';
+        startHostMatch();
+        return;
+      }
+
+      // First try connecting to an already-open public mode server
+      const clientPeer = new Peer();
+      net.peer = clientPeer;
+      let settled = false;
+
+      const becomeModeHost = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(net.connectingTimer);
+        try { clientPeer.destroy(); } catch (e) {}
+
+        const hostPeer = new Peer(serverChannelId);
+        net.peer = hostPeer;
+        hostPeer.on('open', (id) => {
+          net.role = 'host';
+          net.serverId = id;
+          net.myPeerId = id;
+          net.conns = {};
+          net.remoteInputs = {};
+          net.peersInfo = { [id]: getMyLoadout() };
+          badgeEl.textContent = '🟢 СЕРВЕР АКТИВНИЙ';
+          statusEl.textContent = '✅ Підключено до сервера! Бій запущено.';
+          startHostMatch();
+        });
+        hostPeer.on('connection', (conn) => {
+          conn.on('open', () => {
+            net.conns[conn.peer] = conn;
+            if (game && !game.over) {
+              conn.send({ type: 'start_match', mode: game.mode });
+            }
+          });
+          conn.on('data', (data) => {
+            if (!data) return;
+            if (data.type === 'join_info') {
+              net.peersInfo[conn.peer] = { ...data.info, id: conn.peer };
+              broadcastLobbyState();
+            } else if (data.type === 'client_input') {
+              net.remoteInputs[conn.peer] = data.input;
+            }
+          });
+          conn.on('close', () => {
+            delete net.conns[conn.peer];
+            delete net.peersInfo[conn.peer];
+            delete net.remoteInputs[conn.peer];
+            broadcastLobbyState();
+          });
+        });
+        hostPeer.on('error', () => {
+          net.role = 'solo';
+          net.myPeerId = 'local_player';
+          net.peersInfo = { local_player: getMyLoadout() };
+          badgeEl.textContent = '🟢 ШВИДКИЙ БІЙ';
+          statusEl.textContent = '✅ Бій запущено!';
+          startHostMatch();
+        });
+      };
+
+      net.connectingTimer = setTimeout(becomeModeHost, 1300);
+
+      clientPeer.on('open', (myId) => {
+        if (settled) return;
+        net.myPeerId = myId;
+        const conn = clientPeer.connect(serverChannelId, { reliable: true });
+        net.hostConn = conn;
+
+        conn.on('open', () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(net.connectingTimer);
+          net.role = 'client';
+          net.serverId = serverChannelId;
+          badgeEl.textContent = '🟢 ПІДКЛЮЧЕНО ДО СЕРВЕРА';
+          statusEl.textContent = '✅ Знайдено активний сервер! Входимо в бій...';
+          sendMyLoadoutToHost();
+          startClientMatch(mode);
+        });
+
+        conn.on('data', (data) => {
+          if (!data) return;
+          if (data.type === 'lobby_state') {
+            net.peersInfo = data.peers || {};
+            state.selectedMode = data.mode || state.selectedMode;
+            renderModes();
+          } else if (data.type === 'start_match') {
+            startClientMatch(data.mode);
+          } else if (data.type === 'world_state') {
+            applyWorldSnapshot(data.snapshot);
+          } else if (data.type === 'match_over') {
+            finishClientMatch(data.winnerTeam);
+          }
+        });
+
+        conn.on('error', () => becomeModeHost());
+      });
+
+      clientPeer.on('error', () => becomeModeHost());
+    }
+
+    /* ================= CUSTOM MODEL RENDERER ================= */
+    function drawCustomBrawler(ctx, brawlerId, skinId, x, y, r, angle, teamColor, shieldTimer = 0) {
+      const b = BRAWLERS.find(item => item.id === brawlerId) || BRAWLERS[0];
+      const skin = SKINS[skinId] || SKINS[b.defaultSkin];
+      ctx.save(); ctx.translate(x, y);
+      if (shieldTimer > 0) {
+        ctx.beginPath(); ctx.arc(0, 0, r + 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)'; ctx.fill();
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (teamColor) {
+        ctx.beginPath(); ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = teamColor; ctx.lineWidth = 3; ctx.stroke();
+      }
+      ctx.rotate(angle);
+      if (b.id === 'titan') {
+        ctx.fillStyle = skin.accent; ctx.fillRect(-r * 0.92, -r * 0.95, r * 1.84, r * 1.9);
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.fillStyle = skin.color; ctx.fill();
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(r * 0.65, -r * 0.85, 6, r * 1.7);
+        ctx.fillStyle = skin.visor; ctx.fillRect(r * 0.15, -r * 0.45, r * 0.45, r * 0.9);
+      } else if (b.id === 'viper') {
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fillStyle = skin.color; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.72); ctx.lineTo(-r * 1.3, 0); ctx.lineTo(-r * 0.4, r * 0.72); ctx.closePath();
+        ctx.fillStyle = skin.accent; ctx.fill();
+        ctx.fillStyle = '#cbd5e1'; ctx.fillRect(r * 0.2, -3, r * 1.3, 6);
+        ctx.fillStyle = skin.visor; ctx.fillRect(r * 0.5, -5, 8, 3);
+      } else if (b.id === 'kuro') {
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fillStyle = skin.accent; ctx.fill();
+        ctx.fillStyle = skin.color; ctx.fillRect(-r * 0.3, -r * 0.88, r * 0.45, r * 1.76);
+        ctx.fillStyle = skin.visor;
+        ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.65); ctx.lineTo(r * 1.4, -r * 0.45); ctx.lineTo(r * 0.4, -r * 0.35);
+        ctx.moveTo(r * 0.4, r * 0.65); ctx.lineTo(r * 1.4, r * 0.45); ctx.lineTo(r * 0.4, r * 0.35); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fillStyle = skin.accent; ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.fillStyle = skin.color; ctx.fill();
+        ctx.fillStyle = '#78350f'; ctx.fillRect(r * 0.2, r * 0.45, r * 1.05, 5);
+        ctx.beginPath(); ctx.arc(r * 1.3, r * 0.48, 6.5, 0, Math.PI * 2); ctx.fillStyle = skin.visor; ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* ================= LOBBY & MODALS ================= */
+    function refreshLobby() {
+      document.getElementById('coinsVal').textContent = state.coins;
+      document.getElementById('trophiesVal').textContent = state.trophies;
+      document.getElementById('xpVal').textContent = state.xp;
+      document.getElementById('playerNickInput').value = state.nick;
+
+      const curB = BRAWLERS.find(b => b.id === state.selectedBrawler) || BRAWLERS[0];
+      const curLvl = state.levels[curB.id] || 1;
+      const curSkinId = state.equippedSkin[curB.id] || curB.defaultSkin;
+      const curSkin = SKINS[curSkinId] || SKINS[curB.defaultSkin];
+      const mult = 1 + (curLvl - 1) * 0.12;
+
+      document.getElementById('heroShowcaseTitle').textContent = `${curB.name} (Рів.${curLvl})`;
+      document.getElementById('heroShowcaseSkin').textContent = `🎨 ${curSkin.name}`;
+      document.getElementById('heroShowcaseStats').textContent = `HP: ${Math.round(curB.hp * mult)} • Урон: ${Math.round(curB.dmg * mult)}`;
+
+      const hc = document.getElementById('heroShowcaseCanvas');
+      const hctx = hc.getContext('2d');
+      hctx.clearRect(0, 0, hc.width, hc.height);
+      drawCustomBrawler(hctx, curB.id, curSkinId, 45, 45, 24, -0.35, '#f59e0b');
+
+      renderBrawlers(); renderModes(); renderTrophyRoadModal(); renderPassModal(); updateSettingsButtons();
+    }
+
+    function renderBrawlers() {
+      const container = document.getElementById('brawlerList');
+      container.innerHTML = '';
+      BRAWLERS.forEach(b => {
+        const lvl = state.levels[b.id] || 1;
+        const cost = lvl * 60;
+        const eqSkinId = state.equippedSkin[b.id] || b.defaultSkin;
+        const skinObj = SKINS[eqSkinId] || SKINS[b.defaultSkin];
+        const unlockedForBrawler = b.skins.filter(sid => state.unlockedSkins.includes(sid));
+
+        const card = document.createElement('div');
+        card.className = 'brawler-card' + (state.selectedBrawler === b.id ? ' selected' : '');
+        card.onclick = () => { state.selectedBrawler = b.id; saveState(); refreshLobby(); sendMyLoadoutToHost(); };
+
+        const preview = document.createElement('canvas');
+        preview.width = 64; preview.height = 64;
+        drawCustomBrawler(preview.getContext('2d'), b.id, eqSkinId, 32, 32, 17, -0.35, null);
+
+        const skinBtn = document.createElement('button');
+        skinBtn.className = 'skin-cycle-btn';
+        skinBtn.textContent = `Скін (${unlockedForBrawler.length}/${b.skins.length})`;
+        skinBtn.onclick = (e) => {
+          e.stopPropagation();
+          const idx = unlockedForBrawler.indexOf(eqSkinId);
+          state.equippedSkin[b.id] = unlockedForBrawler[(idx + 1) % unlockedForBrawler.length];
+          state.selectedBrawler = b.id;
+          saveState(); refreshLobby(); sendMyLoadoutToHost();
+        };
+
+        const upgBtn = document.createElement('button');
+        upgBtn.className = 'upgrade-btn';
+        upgBtn.textContent = `Апгрейд (${cost} 🪙)`;
+        upgBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (state.coins >= cost) { state.coins -= cost; state.levels[b.id] = lvl + 1; saveState(); refreshLobby(); sendMyLoadoutToHost(); }
+        };
+
+        card.appendChild(preview);
+        card.innerHTML += `<div class="brawler-name">${b.name} (Рів.${lvl})</div><div class="brawler-skin">🎨 ${skinObj.name}</div>`;
+        card.appendChild(skinBtn);
+        card.appendChild(upgBtn);
+        container.appendChild(card);
+      });
+    }
+
+    function renderModes() {
+      const modes = [
+        { id: 'knockout', title: 'Нокаут 3v3', tag: '+7 🏆' },
+        { id: 'showdown', title: 'Шоудаун (Соло)', tag: '+11 🏆' },
+        { id: 'ball', title: 'Броулбол 3v3', tag: '+7 🏆' }
+      ];
+      const container = document.getElementById('modeList');
+      container.innerHTML = '';
+      modes.forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'mode-btn' + (state.selectedMode === m.id ? ' selected' : '');
+        btn.onclick = () => { if (net.role === 'client') return; state.selectedMode = m.id; saveState(); renderModes(); broadcastLobbyState(); };
+        btn.innerHTML = `<div style="font-weight:800;">${m.title}</div><span class="tag-reward">${m.tag}</span>`;
+        container.appendChild(btn);
+      });
+    }
+
+    function openChestReward(chestTier) {
+      const lockedSkins = Object.values(SKINS).filter(s => !state.unlockedSkins.includes(s.id));
+      const bonusCoins = chestTier === 'gold' ? 150 : 80;
+      state.coins += bonusCoins;
+      let chosenSkin = null;
+      if (lockedSkins.length > 0) {
+        chosenSkin = lockedSkins[Math.floor(Math.random() * lockedSkins.length)];
+        state.unlockedSkins.push(chosenSkin.id);
+        state.equippedSkin[chosenSkin.brawlerId] = chosenSkin.id;
+      } else {
+        state.coins += 100;
+      }
+      saveState();
+      const rCanvas = document.getElementById('rewardModelCanvas');
+      const rctx = rCanvas.getContext('2d');
+      rctx.clearRect(0, 0, 110, 110);
+      if (chosenSkin) {
+        drawCustomBrawler(rctx, chosenSkin.brawlerId, chosenSkin.id, 55, 55, 26, -0.35, '#facc15');
+        document.getElementById('rewardTitle').textContent = 'Новий скін і моделька!';
+        document.getElementById('rewardDesc').textContent = `${chosenSkin.name} + ${bonusCoins} 🪙`;
+      } else {
+        drawCustomBrawler(rctx, state.selectedBrawler, state.equippedSkin[state.selectedBrawler], 55, 55, 26, -0.35, '#10b981');
+        document.getElementById('rewardTitle').textContent = 'Усі скіни відкриті!';
+        document.getElementById('rewardDesc').textContent = `Бонус: +${bonusCoins + 100} 🪙`;
+      }
+      document.getElementById('rewardModal').classList.add('open');
+      refreshLobby();
+    }
+
+    function claimTrophyReward(idx) {
+      const m = TROPHY_MILESTONES[idx];
+      if (!m || state.trophies < m.trophies || state.claimedTrophies.includes(m.trophies)) return;
+      state.claimedTrophies.push(m.trophies);
+      if (m.type === 'coins') { state.coins += m.amount; saveState(); refreshLobby(); }
+      else if (m.type === 'chest') { openChestReward(m.chestTier); }
+      else if (m.type === 'gadget') { state.itemLevels[m.gadgetId] = (state.itemLevels[m.gadgetId] || 1) + 1; saveState(); refreshLobby(); }
+    }
+
+    function renderTrophyRoadModal() {
+      document.getElementById('trSummaryText').textContent = `Ваші кубки: ${state.trophies} 🏆`;
+      const track = document.getElementById('trophyRoadTrack');
+      track.innerHTML = '';
+      TROPHY_MILESTONES.forEach((m, idx) => {
+        const isClaimed = state.claimedTrophies.includes(m.trophies);
+        const canClaim = state.trophies >= m.trophies && !isClaimed;
+        const card = document.createElement('div');
+        card.className = 'tier-card' + (canClaim ? ' ready-tier' : '');
+        card.innerHTML = `
+          <div><div class="tier-num">🏆 ${m.trophies} КУБКІВ</div><div class="tier-reward-text">${m.label}</div></div>
+          <button class="claim-btn" ${canClaim ? '' : 'disabled'} onclick="claimTrophyReward(${idx})">
+            ${isClaimed ? 'Отримано ✓' : (state.trophies < m.trophies ? `Потрібно ${m.trophies} 🏆` : 'Забрати')}
+          </button>`;
+        track.appendChild(card);
+      });
+    }
+
+    function claimPassReward(trackType, idx) {
+      const row = PASS_TIERS[idx];
+      if (!row || (trackType === 'gold' && !hasGoldPass())) return;
+      const reward = trackType === 'free' ? row.free : row.gold;
+      if (!reward) return;
+      const claimedArr = trackType === 'free' ? state.claimedFree : state.claimedGold;
+      if (claimedArr.includes(row.tier) || state.xp < row.tier * 50) return;
+      claimedArr.push(row.tier);
+      if (reward.type === 'coins') { state.coins += reward.amount; saveState(); refreshLobby(); }
+      else if (reward.type === 'chest') { openChestReward(reward.chestTier); }
+      else if (reward.type === 'gadget') { state.itemLevels[reward.gadgetId] = (state.itemLevels[reward.gadgetId] || 1) + 1; saveState(); refreshLobby(); }
+    }
+
+    function upgradePassItem(gadgetId) {
+      const curLvl = state.itemLevels[gadgetId] || 1;
+      const cost = curLvl * 75;
+      if (state.coins >= cost) { state.coins -= cost; state.itemLevels[gadgetId] = curLvl + 1; saveState(); refreshLobby(); }
+    }
+
+    function renderPassModal() {
+      const goldUnlocked = hasGoldPass();
+      document.getElementById('goldPassBanner').classList.toggle('gold-unlocked', goldUnlocked);
+      document.getElementById('goldStatusTitle').textContent = goldUnlocked ? '👑 Gold Pass АКТИВОВАНИЙ' : '🔒 Gold Pass (відкриється після 10 год гри)';
+      document.getElementById('playHoursProgress').textContent = `Відіграно: ${formatPlayProgress()}`;
+      document.getElementById('passXpBadge').textContent = `✨ XP: ${state.xp}`;
+      document.getElementById('tabFreePassBtn').classList.toggle('active', activePassTab === 'free');
+      document.getElementById('tabGoldPassBtn').classList.toggle('active', activePassTab === 'gold');
+      const track = document.getElementById('passTrack');
+      track.innerHTML = '';
+      PASS_TIERS.forEach((row, idx) => {
+        const reward = activePassTab === 'free' ? row.free : row.gold;
+        if (!reward) return;
+        const reqXp = row.tier * 50;
+        const claimedArr = activePassTab === 'free' ? state.claimedFree : state.claimedGold;
+        const isClaimed = claimedArr.includes(row.tier);
+        const canClaim = state.xp >= reqXp && !isClaimed && (activePassTab === 'free' || goldUnlocked);
+        let extra = '';
+        if (reward.type === 'gadget' && GADGETS_INFO[reward.gadgetId]) {
+          const gLvl = state.itemLevels[reward.gadgetId] || 1;
+          extra = `<button class="upgrade-tier-btn" onclick="upgradePassItem('${reward.gadgetId}')">Прокачати (Рів.${gLvl} • ${gLvl * 75}🪙)</button>`;
+        }
+        const card = document.createElement('div');
+        card.className = 'tier-card';
+        card.innerHTML = `
+          <div><div class="tier-num">РІВЕНЬ ${row.tier} • ${reqXp} XP</div><div class="tier-reward-text">${reward.label}</div></div>
+          <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
+            <button class="claim-btn" ${canClaim ? '' : 'disabled'} onclick="claimPassReward('${activePassTab}', ${idx})">${isClaimed ? 'Отримано ✓' : 'Забрати'}</button>
+            ${extra}
+          </div>`;
+        track.appendChild(card);
+      });
+    }
+
+    function updateSettingsButtons() {
+      document.querySelectorAll('#orientGroup .opt-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.orient === state.orient));
+      document.querySelectorAll('#layoutGroup .opt-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.layout === state.layout));
+      const controls = document.getElementById('controlsLayer');
+      controls.classList.toggle('layout-left', state.layout === 'left');
+      controls.classList.toggle('layout-right', state.layout !== 'left');
+    }
+
+    document.getElementById('playerNickInput').oninput = (e) => { state.nick = e.target.value.trim() || 'Гравець'; saveState(); sendMyLoadoutToHost(); };
+    document.getElementById('openTrophyRoadBtn').onclick = () => document.getElementById('trophyRoadModal').classList.add('open');
+    document.getElementById('inGameTrophyBtn').onclick = () => document.getElementById('trophyRoadModal').classList.add('open');
+    document.getElementById('closeTrophyRoadBtn').onclick = () => document.getElementById('trophyRoadModal').classList.remove('open');
+    document.getElementById('openPassBtn').onclick = () => document.getElementById('passModal').classList.add('open');
+    document.getElementById('inGamePassBtn').onclick = () => document.getElementById('passModal').classList.add('open');
+    document.getElementById('closePassBtn').onclick = () => document.getElementById('passModal').classList.remove('open');
+    document.getElementById('openSettingsBtn').onclick = () => document.getElementById('settingsModal').classList.add('open');
+    document.getElementById('closeSettingsBtn').onclick = () => document.getElementById('settingsModal').classList.remove('open');
+    document.getElementById('closeRewardBtn').onclick = () => document.getElementById('rewardModal').classList.remove('open');
+    document.getElementById('tabFreePassBtn').onclick = () => { activePassTab = 'free'; renderPassModal(); };
+    document.getElementById('tabGoldPassBtn').onclick = () => { activePassTab = 'gold'; renderPassModal(); };
+
+    document.querySelectorAll('#orientGroup .opt-btn').forEach(btn => {
+      btn.onclick = async () => {
+        state.orient = btn.dataset.orient; saveState(); updateSettingsButtons();
+        try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock(state.orient); } catch (e) {}
+        resizeCanvas();
+      };
+    });
+    document.querySelectorAll('#layoutGroup .opt-btn').forEach(btn => {
+      btn.onclick = () => { state.layout = btn.dataset.layout; saveState(); updateSettingsButtons(); };
+    });
+
+    /* ================= GAME ENGINE ================= */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const AMMO_MAX = 3;
+    let game = null;
+    let animId = null;
+
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas);
+
+    function showLobby() {
+      if (animId) cancelAnimationFrame(animId);
+      game = null;
+      document.getElementById('endOverlay').classList.remove('show');
+      document.getElementById('gameScreen').style.display = 'none';
+      document.getElementById('lobbyScreen').style.display = 'flex';
+      refreshLobby();
+    }
+
+    document.getElementById('exitToLobbyBtn').onclick = showLobby;
+    document.getElementById('endBackLobbyBtn').onclick = showLobby;
+    document.getElementById('inGameBrawlersBtn').onclick = showLobby;
+
+    function createFighter(team, brawlerId, peerId, nick, isBot, x, y, level, skinId) {
+      const base = BRAWLERS.find(b => b.id === brawlerId) || BRAWLERS[0];
+      const bLvlMult = 1 + (level - 1) * 0.12;
+      const isMe = peerId === net.myPeerId;
+      const speedBoost = isMe ? (1 + ((state.itemLevels.turbo_boots || 1) - 1) * 0.12) : 1;
+      const dmgBoost = isMe ? (1 + ((state.itemLevels.power_core || 1) - 1) * 0.10) : 1;
+      const shieldBonusMs = isMe ? ((state.itemLevels.mega_shield || 1) - 1) * 700 : 0;
+
+      return {
+        team, brawlerId: base.id, skinId: skinId || base.defaultSkin, peerId, nick: nick || base.name, isBot,
+        x, y, spawnX: x, spawnY: y, r: 18, angle: team === 'blue' ? 0 : Math.PI,
+        hp: Math.round(base.hp * bLvlMult), maxHp: Math.round(base.hp * bLvlMult),
+        dmg: Math.round(base.dmg * bLvlMult * dmgBoost), speed: base.speed * speedBoost,
+        range: base.range, bulletSpeed: base.bulletSpeed, bulletSize: base.bulletSize,
+        spread: base.spread, pellets: base.pellets, ammo: AMMO_MAX, ammoTimer: 0,
+        alive: true, respawnTimer: 0, shieldTimer: 2200 + shieldBonusMs, aiTimer: 0, aiDirX: 0, aiDirY: 0
+      };
+    }
+
+    function buildWalls(W, H) {
+      return [
+        { x: 350, y: 165, w: 45, h: 120 }, { x: 350, y: 435, w: 45, h: 120 },
+        { x: W - 395, y: 165, w: 45, h: 120 }, { x: W - 395, y: 435, w: 45, h: 120 },
+        { x: W / 2 - 25, y: H / 2 - 55, w: 50, h: 110 }
+      ];
+    }
+
+    function startHostMatch() {
+      document.getElementById('lobbyScreen').style.display = 'none';
+      document.getElementById('gameScreen').style.display = 'block';
+      document.getElementById('endOverlay').classList.remove('show');
+      resizeCanvas();
+
+      const W = 1200, H = 720, mode = state.selectedMode, pool = BRAWLERS.map(b => b.id);
+      const spawns = {
+        blue: { zone: { x: 24, y: 120, w: 170, h: H - 240 }, pads: [{ x: 110, y: H * 0.5 }, { x: 110, y: H * 0.25 }, { x: 110, y: H * 0.75 }] },
+        red: { zone: { x: W - 194, y: 120, w: 170, h: H - 240 }, pads: [{ x: W - 110, y: H * 0.25 }, { x: W - 110, y: H * 0.5 }, { x: W - 110, y: H * 0.75 }] }
+      };
+
+      const realPlayers = Object.values(net.peersInfo);
+      if (realPlayers.length === 0) realPlayers.push(getMyLoadout());
+
+      const fighters = [];
+      if (mode === 'showdown') {
+        const spots = [{ x: 140, y: 140 }, { x: W - 140, y: 140 }, { x: 140, y: H - 140 }, { x: W - 140, y: H - 140 }, { x: W * 0.5, y: 120 }, { x: W * 0.5, y: H - 120 }];
+        for (let i = 0; i < 6; i++) {
+          const rp = realPlayers[i];
+          if (rp) fighters.push(createFighter('solo_' + i, rp.brawlerId, rp.id, rp.nick, false, spots[i].x, spots[i].y, rp.level, rp.skinId));
+          else { const bid = pool[i % pool.length]; const bObj = BRAWLERS.find(x => x.id === bid); fighters.push(createFighter('solo_' + i, bid, 'bot_' + i, 'Бот ' + i, true, spots[i].x, spots[i].y, 1, bObj.defaultSkin)); }
+        }
+      } else {
+        const blueReal = realPlayers.filter((_, idx) => idx % 2 === 0);
+        const redReal = realPlayers.filter((_, idx) => idx % 2 === 1);
+        for (let i = 0; i < 3; i++) {
+          const rp = blueReal[i];
+          if (rp) fighters.push(createFighter('blue', rp.brawlerId, rp.id, rp.nick, false, spawns.blue.pads[i].x, spawns.blue.pads[i].y, rp.level, rp.skinId));
+          else { const bid = pool[i % pool.length]; const bObj = BRAWLERS.find(x => x.id === bid); fighters.push(createFighter('blue', bid, 'bot_b_' + i, 'Бот 🔵', true, spawns.blue.pads[i].x, spawns.blue.pads[i].y, 1, bObj.defaultSkin)); }
+        }
+        for (let i = 0; i < 3; i++) {
+          const rp = redReal[i];
+          if (rp) fighters.push(createFighter('red', rp.brawlerId, rp.id, rp.nick, false, spawns.red.pads[i].x, spawns.red.pads[i].y, rp.level, rp.skinId));
+          else { const bid = pool[(i + 1) % pool.length]; const bObj = BRAWLERS.find(x => x.id === bid); fighters.push(createFighter('red', bid, 'bot_r_' + i, 'Бот 🔴', true, spawns.red.pads[i].x, spawns.red.pads[i].y, 1, bObj.defaultSkin)); }
+        }
+      }
+
+      game = { W, H, mode, spawns, fighters, bullets: [], walls: buildWalls(W, H), over: false, lastTime: performance.now(), syncAccum: 0, goalsBlue: 0, goalsRed: 0, ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 15 } };
+      if (net.role === 'host') Object.values(net.conns).forEach(c => { if (c.open) c.send({ type: 'start_match', mode }); });
+      if (animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(gameLoop);
+    }
+
+    function startClientMatch(mode) {
+      document.getElementById('lobbyScreen').style.display = 'none';
+      document.getElementById('gameScreen').style.display = 'block';
+      document.getElementById('endOverlay').classList.remove('show');
+      resizeCanvas();
+      const W = 1200, H = 720;
+      game = { W, H, mode, spawns: { blue: { zone: { x: 24, y: 120, w: 170, h: H - 240 }, pads: [{ x: 110, y: H * 0.5 }, { x: 110, y: H * 0.25 }, { x: 110, y: H * 0.75 }] }, red: { zone: { x: W - 194, y: 120, w: 170, h: H - 240 }, pads: [{ x: W - 110, y: H * 0.25 }, { x: W - 110, y: H * 0.5 }, { x: W - 110, y: H * 0.75 }] } }, fighters: [], bullets: [], walls: buildWalls(W, H), over: false, lastTime: performance.now(), goalsBlue: 0, goalsRed: 0, ball: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 15 } };
+      if (animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(clientRenderLoop);
+    }
+
+    function applyWorldSnapshot(snap) {
+      if (!game || net.role !== 'client') return;
+      game.fighters = snap.fighters; game.bullets = snap.bullets; game.ball = snap.ball;
+      game.goalsBlue = snap.goalsBlue; game.goalsRed = snap.goalsRed;
+      document.getElementById('hudScore').textContent = snap.hudScore;
+      const me = game.fighters.find(f => f.peerId === net.myPeerId);
+      if (me) document.getElementById('hudAmmo').textContent = `${'🟧'.repeat(me.ammo)}${'⬛'.repeat(AMMO_MAX - me.ammo)} (${me.ammo}/3)`;
+    }
+
+    function resetBallAndPositions() {
+      game.ball.x = game.W / 2; game.ball.y = game.H / 2; game.ball.vx = 0; game.ball.vy = 0;
+      game.fighters.forEach(f => { f.x = f.spawnX; f.y = f.spawnY; f.hp = f.maxHp; f.alive = true; f.ammo = AMMO_MAX; f.ammoTimer = 0; f.shieldTimer = 2200; });
+    }
+
+    function shoot(f) {
+      if (!f.alive || f.ammo < 1) return;
+      f.ammo -= 1; f.shieldTimer = 0;
+      if (game.mode === 'ball') {
+        if (Math.hypot(game.ball.x - f.x, game.ball.y - f.y) <= f.r + game.ball.r + 18) {
+          game.ball.vx = Math.cos(f.angle) * 14; game.ball.vy = Math.sin(f.angle) * 14; return;
+        }
+      }
+      for (let i = 0; i < f.pellets; i++) {
+        const offset = f.pellets === 1 ? 0 : (i - (f.pellets - 1) / 2) * f.spread;
+        const ang = f.angle + offset;
+        game.bullets.push({ team: f.team, x: f.x + Math.cos(ang) * (f.r + 8), y: f.y + Math.sin(ang) * (f.r + 8), vx: Math.cos(ang) * f.bulletSpeed, vy: Math.sin(ang) * f.bulletSpeed, dmg: f.dmg, r: f.bulletSize, traveled: 0, maxRange: f.range });
+      }
+    }
+
+    const input = { moveX: 0, moveY: 0, keys: {}, wantFire: false };
+    window.addEventListener('keydown', e => { input.keys[e.code] = true; if (e.code === 'Space' && game && !game.over) { if (net.role === 'client') input.wantFire = true; else { const p = game.fighters.find(f => f.peerId === net.myPeerId); if (p) shoot(p); } } });
+    window.addEventListener('keyup', e => { input.keys[e.code] = false; });
+
+    const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
+    let joyTouchId = null;
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect(), cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, maxR = 42;
+      let dx = touch.clientX - cx, dy = touch.clientY - cy, dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`; input.moveX = dx / maxR; input.moveY = dy / maxR;
+    }
+    joyZone.addEventListener('touchstart', e => { e.preventDefault(); joyTouchId = e.changedTouches[0].identifier; updateJoystick(e.changedTouches[0]); }, { passive: false });
+    joyZone.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyTouchId) updateJoystick(t); }, { passive: false });
+    const resetJoy = () => { joyTouchId = null; input.moveX = 0; input.moveY = 0; joyKnob.style.transform = 'translate(0px, 0px)'; };
+    joyZone.addEventListener('touchend', resetJoy); joyZone.addEventListener('touchcancel', resetJoy);
+
+    document.getElementById('fireZone').addEventListener('touchstart', e => {
+      e.preventDefault();
+      if (!game || game.over) return;
+      if (net.role === 'client') { input.wantFire = true; return; }
+      const p = game.fighters.find(f => f.peerId === net.myPeerId);
+      if (p) {
+        let nearest = null, minD = Infinity;
+        game.fighters.forEach(en => { if (en.alive && en.team !== p.team) { const d = Math.hypot(en.x - p.x, en.y - p.y); if (d < minD) { minD = d; nearest = en; } } });
+        if (nearest && minD <= p.range + 90) p.angle = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+        shoot(p);
+      }
+    }, { passive: false });
+
+    function resolveWalls(entity) {
+      entity.x = Math.max(entity.r + 12, Math.min(game.W - entity.r - 12, entity.x));
+      entity.y = Math.max(entity.r + 12, Math.min(game.H - entity.r - 12, entity.y));
+      game.walls.forEach(w => {
+        const cx = Math.max(w.x, Math.min(entity.x, w.x + w.w)), cy = Math.max(w.y, Math.min(entity.y, w.y + w.h));
+        const dx = entity.x - cx, dy = entity.y - cy, dist = Math.hypot(dx, dy);
+        if (dist < entity.r) { const ov = entity.r - (dist || 0.01); entity.x += (dx / (dist || 1)) * ov; entity.y += (dy / (dist || 1)) * ov; }
+      });
+    }
+
+    function finishMatch(winnerTeam) {
+      if (game.over) return; game.over = true;
+      if (net.role === 'host') Object.values(net.conns).forEach(c => { if (c.open) c.send({ type: 'match_over', winnerTeam }); });
+      const me = game.fighters.find(f => f.peerId === net.myPeerId);
+      awardMatchEnd(me && me.team === winnerTeam);
+    }
+
+    function finishClientMatch(winnerTeam) {
+      if (!game || game.over) return; game.over = true;
+      const me = game.fighters.find(f => f.peerId === net.myPeerId);
+      awardMatchEnd(me && me.team === winnerTeam);
+    }
+
+    function awardMatchEnd(didWin) {
+      const trophyGain = didWin ? (game.mode === 'showdown' ? 11 : 7) : 0;
+      const coinGain = didWin ? 60 : 15, xpGain = didWin ? 60 : 25;
+      state.trophies += trophyGain; state.coins += coinGain; state.xp += xpGain; saveState(); refreshLobby();
+      const title = document.getElementById('endTitle');
+      title.textContent = didWin ? 'ПЕРЕМОГА!' : 'ПОРАЗКА'; title.style.color = didWin ? '#34d399' : '#f87171';
+      document.getElementById('endTrophies').textContent = `+${trophyGain} 🏆`;
+      document.getElementById('endReward').textContent = `+${coinGain} 🪙 • +${xpGain} XP`;
+      document.getElementById('endOverlay').classList.add('show');
+    }
+
+    function getLocalAxis() {
+      let mx = input.moveX, my = input.moveY;
+      if (input.keys['KeyW'] || input.keys['ArrowUp']) my -= 1;
+      if (input.keys['KeyS'] || input.keys['ArrowDown']) my += 1;
+      if (input.keys['KeyA'] || input.keys['ArrowLeft']) mx -= 1;
+      if (input.keys['KeyD'] || input.keys['ArrowRight']) mx += 1;
+      return { mx, my };
+    }
+
+    function updateHostGame(dt) {
+      if (game.over) return;
+      state.playTimeMs += dt;
+      if (Math.random() < 0.03) saveState();
+      const reloadMs = 800 / (1 + ((state.itemLevels.rapid_ammo || 1) - 1) * 0.14);
+
+      game.fighters.forEach(f => {
+        if (!f.alive) {
+          if (game.mode === 'ball') { f.respawnTimer -= dt; if (f.respawnTimer <= 0) { f.alive = true; f.hp = f.maxHp; f.x = f.spawnX; f.y = f.spawnY; f.ammo = AMMO_MAX; f.ammoTimer = 0; f.shieldTimer = 2500; } }
+          return;
+        }
+        if (f.shieldTimer > 0) f.shieldTimer = Math.max(0, f.shieldTimer - dt);
+        if (f.ammo < AMMO_MAX) { f.ammoTimer += dt; if (f.ammoTimer >= reloadMs) { f.ammo += 1; f.ammoTimer -= reloadMs; } } else f.ammoTimer = 0;
+
+        if (f.peerId === net.myPeerId) {
+          const { mx, my } = getLocalAxis(), len = Math.hypot(mx, my);
+          if (len > 0.05) { const nx = mx / Math.max(1, len), ny = my / Math.max(1, len); f.x += nx * f.speed; f.y += ny * f.speed; f.angle = Math.atan2(ny, nx); }
+        } else if (!f.isBot) {
+          const rIn = net.remoteInputs[f.peerId];
+          if (rIn) {
+            const len = Math.hypot(rIn.moveX || 0, rIn.moveY || 0);
+            if (len > 0.05) { const nx = rIn.moveX / Math.max(1, len), ny = rIn.moveY / Math.max(1, len); f.x += nx * f.speed; f.y += ny * f.speed; f.angle = Math.atan2(ny, nx); }
+            if (rIn.fire) { rIn.fire = false; shoot(f); }
+          }
+        } else {
+          let nearestEnemy = null, minDist = Infinity;
+          game.fighters.forEach(other => { if (other.alive && other.team !== f.team) { const d = Math.hypot(other.x - f.x, other.y - f.y); if (d < minDist) { minDist = d; nearestEnemy = other; } } });
+          const tx = game.mode === 'ball' ? game.ball.x : (nearestEnemy ? nearestEnemy.x : game.W / 2);
+          const ty = game.mode === 'ball' ? game.ball.y : (nearestEnemy ? nearestEnemy.y : game.H / 2);
+          f.aiTimer -= dt;
+          if (f.aiTimer <= 0) { f.aiTimer = 350 + Math.random() * 350; const ang = Math.atan2(ty - f.y, tx - f.x) + (Math.random() - 0.5) * 0.75; f.aiDirX = Math.cos(ang); f.aiDirY = Math.sin(ang); }
+          if (minDist > f.range * 0.7 || game.mode === 'ball') { f.x += f.aiDirX * f.speed * 0.85; f.y += f.aiDirY * f.speed * 0.85; }
+          if (nearestEnemy) { f.angle = Math.atan2(nearestEnemy.y - f.y, nearestEnemy.x - f.x); if (minDist <= f.range && f.ammo >= 1 && Math.random() < 0.055) shoot(f); }
+        }
+        resolveWalls(f);
+      });
+
+      for (let i = game.bullets.length - 1; i >= 0; i--) {
+        const b = game.bullets[i]; b.x += b.vx; b.y += b.vy; b.traveled += Math.hypot(b.vx, b.vy);
+        if (game.walls.some(w => b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) || b.traveled >= b.maxRange || b.x < 0 || b.x > game.W || b.y < 0 || b.y > game.H) { game.bullets.splice(i, 1); continue; }
+        let hit = false;
+        for (const f of game.fighters) {
+          if (f.alive && f.team !== b.team && Math.hypot(f.x - b.x, f.y - b.y) <= f.r + b.r) {
+            if (f.shieldTimer <= 0) { f.hp -= b.dmg; if (f.hp <= 0) { f.hp = 0; f.alive = false; f.respawnTimer = 3000; } }
+            hit = true; break;
+          }
+        }
+        if (hit) game.bullets.splice(i, 1);
+      }
+
+      let hudScore = '';
+      if (game.mode === 'knockout') {
+        const bl = game.fighters.filter(f => f.team === 'blue' && f.alive).length, rl = game.fighters.filter(f => f.team === 'red' && f.alive).length;
+        hudScore = `🔵 ${bl} vs 🔴 ${rl}`;
+        if (rl === 0) finishMatch('blue'); else if (bl === 0) finishMatch('red');
+      } else if (game.mode === 'showdown') {
+        const al = game.fighters.filter(f => f.alive); hudScore = `⚔️ ${al.length}/6`;
+        if (al.length === 1) finishMatch(al[0].team);
+      } else {
+        const ball = game.ball;
+        game.fighters.forEach(f => { if (f.alive) { const dx = ball.x - f.x, dy = ball.y - f.y, d = Math.hypot(dx, dy); if (d < f.r + ball.r) { ball.vx = (dx / (d || 1)) * 6.5; ball.vy = (dy / (d || 1)) * 6.5; } } });
+        ball.x += ball.vx; ball.y += ball.vy; ball.vx *= 0.94; ball.vy *= 0.94;
+        const inGoalY = ball.y > game.H * 0.33 && ball.y < game.H * 0.67;
+        if (ball.x <= 24 && inGoalY) { game.goalsRed += 1; if (game.goalsRed >= 2) finishMatch('red'); else resetBallAndPositions(); }
+        else if (ball.x >= game.W - 24 && inGoalY) { game.goalsBlue += 1; if (game.goalsBlue >= 2) finishMatch('blue'); else resetBallAndPositions(); }
+        else { if (ball.x < ball.r + 12) { ball.x = ball.r + 12; ball.vx *= -0.8; } if (ball.x > game.W - ball.r - 12) { ball.x = game.W - ball.r - 12; ball.vx *= -0.8; } }
+        if (ball.y < ball.r + 12) { ball.y = ball.r + 12; ball.vy *= -0.8; } if (ball.y > game.H - ball.r - 12) { ball.y = game.H - ball.r - 12; ball.vy *= -0.8; }
+        hudScore = `⚽ 🔵 ${game.goalsBlue}/2 — 🔴 ${game.goalsRed}/2`;
+      }
+
+      document.getElementById('hudScore').textContent = hudScore;
+      const me = game.fighters.find(f => f.peerId === net.myPeerId);
+      if (me) document.getElementById('hudAmmo').textContent = `${'🟧'.repeat(me.ammo)}${'⬛'.repeat(AMMO_MAX - me.ammo)} (${me.ammo}/3)`;
+
+      if (net.role === 'host') {
+        game.syncAccum += dt;
+        if (game.syncAccum >= 33) {
+          game.syncAccum = 0;
+          Object.values(net.conns).forEach(c => { if (c.open) c.send({ type: 'world_state', snapshot: { fighters: game.fighters, bullets: game.bullets, ball: game.ball, goalsBlue: game.goalsBlue, goalsRed: game.goalsRed, hudScore } }); });
+        }
+      }
+    }
+
+    function drawGame() {
+      if (!game) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const scale = Math.min(canvas.width / game.W, canvas.height / game.H);
+      ctx.save();
+      ctx.translate((canvas.width - game.W * scale) / 2, (canvas.height - game.H * scale) / 2);
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = game.mode === 'showdown' ? '#172554' : '#1e293b'; ctx.fillRect(0, 0, game.W, game.H);
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, game.W - 8, game.H - 8);
+
+      if (game.mode === 'ball') {
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.45)'; ctx.fillRect(0, game.H * 0.33, 26, game.H * 0.34);
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.45)'; ctx.fillRect(game.W - 26, game.H * 0.33, 26, game.H * 0.34);
+      }
+
+      game.walls.forEach(w => { ctx.fillStyle = '#475569'; ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.strokeRect(w.x, w.y, w.w, w.h); });
+      if (game.mode === 'ball') { ctx.beginPath(); ctx.arc(game.ball.x, game.ball.y, game.ball.r, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0f172a'; ctx.stroke(); }
+
+      game.fighters.forEach(f => {
+        if (!f.alive) return;
+        const isMe = f.peerId === net.myPeerId;
+        const col = game.mode === 'showdown' ? (isMe ? '#38bdf8' : '#f43f5e') : (f.team === 'blue' ? '#3b82f6' : '#ef4444');
+        drawCustomBrawler(ctx, f.brawlerId, f.skinId, f.x, f.y, f.r, f.angle, col, f.shieldTimer);
+        ctx.fillStyle = isMe ? '#fde047' : '#f8fafc'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(f.nick, f.x, f.y - f.r - 22);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(f.x - 21, f.y - f.r - 15, 42, 6);
+        ctx.fillStyle = col; ctx.fillRect(f.x - 21, f.y - f.r - 15, 42 * (f.hp / f.maxHp), 6);
+      });
+
+      game.bullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fillStyle = b.team === 'blue' || b.team === 'solo_0' ? '#60a5fa' : '#f87171'; ctx.fill(); });
+      ctx.restore();
+    }
+
+    function gameLoop(now) {
+      if (!game) return;
+      const dt = Math.min(50, now - game.lastTime); game.lastTime = now;
+      updateHostGame(dt); drawGame(); animId = requestAnimationFrame(gameLoop);
+    }
+
+    function clientRenderLoop(now) {
+      if (!game) return;
+      const dt = Math.min(50, now - game.lastTime); game.lastTime = now; state.playTimeMs += dt;
+      if (net.role === 'client' && net.hostConn && net.hostConn.open && !game.over) {
+        const { mx, my } = getLocalAxis();
+        net.hostConn.send({ type: 'client_input', input: { moveX: mx, moveY: my, fire: input.wantFire } });
+        input.wantFire = false;
+      }
+      drawGame(); animId = requestAnimationFrame(clientRenderLoop);
+    }
+
+    document.getElementById('playBtn').onclick = launchOnServer;
+    document.getElementById('nextMatchBtn').onclick = startHostMatch;
+
+    refreshLobby();
+  </script>
+</body>
+</html>
